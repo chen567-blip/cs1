@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>给你的一个小互动</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  height:100vh;
+  overflow:hidden;
+  font-family:"PingFang SC","Microsoft YaHei";
+  background:#000;
+  color:#fff;
+}
+canvas{
+  position:fixed;
+  top:0;left:0;
+  width:100%;
+  height:100%;
+  z-index:0;
+}
+.card{
+  position:relative;
+  z-index:2;
+  width:92%;
+  max-width:390px;
+  margin:0 auto;
+  top:50%;
+  transform:translateY(-50%);
+  background:rgba(255,255,255,0.08);
+  backdrop-filter:blur(14px);
+  border-radius:22px;
+  padding:30px 26px;
+  text-align:center;
+  box-shadow:0 0 45px rgba(255,77,109,.35);
+}
+.text{
+  font-size:16px;
+  line-height:1.9;
+  min-height:180px;
+  margin-bottom:26px;
+  animation:fade .6s;
+}
+.buttons{
+  display:flex;
+  gap:12px;
+  justify-content:center;
+  flex-wrap:wrap;
+}
+button{
+  border:none;
+  border-radius:999px;
+  padding:12px 22px;
+  font-size:14px;
+  cursor:pointer;
+  transition:.3s;
+}
+.primary{background:#ff4d6d;color:#fff}
+.secondary{background:rgba(255,255,255,0.2);color:#fff}
+@keyframes fade{
+  from{opacity:0;transform:translateY(10px)}
+  to{opacity:1;transform:translateY(0)}
+}
+.heart{
+  font-size:40px;
+  animation:pulse 1s infinite;
+}
+@keyframes pulse{
+  0%{transform:scale(1)}
+  50%{transform:scale(1.2)}
+  100%{transform:scale(1)}
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="bg"></canvas>
+
+<audio id="music" loop>
+  <source src="music.mp3" type="audio/mpeg">
+</audio>
+
+<div class="card">
+  <div id="text" class="text"></div>
+  <div id="buttons" class="buttons"></div>
+</div>
+
+<script>
+/* ===== 音乐渐入 ===== */
+const music=document.getElementById("music");
+let musicStarted=false;
+function startMusic(){
+  if(musicStarted) return;
+  musicStarted=true;
+  music.volume=0;
+  music.play();
+  let v=0;
+  const fade=setInterval(()=>{
+    v+=0.02;
+    music.volume=Math.min(v,0.6);
+    if(v>=0.6) clearInterval(fade);
+  },200);
+}
+
+/* ===== Canvas 心形粒子 + 烟花 ===== */
+const canvas=document.getElementById("bg");
+const ctx=canvas.getContext("2d");
+let w,h;
+function resize(){
+  w=canvas.width=window.innerWidth;
+  h=canvas.height=window.innerHeight;
+}
+resize();window.onresize=resize;
+
+const hearts=[];
+function Heart(){
+  this.x=Math.random()*w;
+  this.y=h+20;
+  this.size=Math.random()*6+4;
+  this.speed=Math.random()*0.8+0.4;
+  this.alpha=Math.random()*0.5+0.4;
+}
+Heart.prototype.draw=function(){
+  ctx.globalAlpha=this.alpha;
+  ctx.fillStyle="#ff4d6d";
+  ctx.beginPath();
+  ctx.moveTo(this.x,this.y);
+  ctx.bezierCurveTo(this.x-10,this.y-10,this.x-20,this.y+10,this.x,this.y+20);
+  ctx.bezierCurveTo(this.x+20,this.y+10,this.x+10,this.y-10,this.x,this.y);
+  ctx.fill();
+};
+Heart.prototype.update=function(){
+  this.y-=this.speed;
+  if(this.y<-20) this.y=h+20;
+};
+
+for(let i=0;i<35;i++) hearts.push(new Heart());
+
+let fireworks=false;
+function drawFirework(){
+  for(let i=0;i<40;i++){
+    ctx.fillStyle=`hsl(${Math.random()*360},100%,60%)`;
+    ctx.beginPath();
+    ctx.arc(Math.random()*w,Math.random()*h/2,Math.random()*3+1,0,Math.PI*2);
+    ctx.fill();
+  }
+}
+
+function animate(){
+  ctx.clearRect(0,0,w,h);
+  hearts.forEach(h=>{h.update();h.draw();});
+  if(fireworks) drawFirework();
+  requestAnimationFrame(animate);
+}
+animate();
+
+/* ===== 页面流程 ===== */
+const text=document.getElementById("text");
+const buttons=document.getElementById("buttons");
+
+function setPage(content,btns){
+  text.innerHTML=content;
+  text.className="text";
+  buttons.innerHTML="";
+  btns.forEach(b=>{
+    const btn=document.createElement("button");
+    btn.className=b.class;
+    btn.innerText=b.text;
+    btn.onclick=b.fn;
+    buttons.appendChild(btn);
+  });
+}
+
+/* 阶段0：轻松破冰 */
+setPage(
+  "先别紧张 🙂<br><br>这不是考试<br>也不是选择题<br><br>就是我<br>想和你玩一个小小的互动",
+  [
+    {text:"那你说说看",class:"secondary",fn:step1},
+    {text:"我有点好奇",class:"secondary",fn:step1}
+  ]
+);
+
+/* 阶段1：轻互动 */
+function step1(){
+  startMusic();
+  setPage(
+    "如果现在是一个<br>什么都不用想的晚上<br><br>你更想——",
+    [
+      {text:"吃点好吃的",class:"secondary",fn:()=>feedback("这个答案很你")},
+      {text:"随便走走",class:"secondary",fn:()=>feedback("我也会选这个")},
+      {text:"什么都不做",class:"secondary",fn:()=>feedback("安静但舒服")}
+    ]
+  );
+}
+
+function feedback(msg){
+  setPage(
+    msg+"<br><br>其实我挺喜欢<br>这种不用刻意安排的感觉",
+    [
+      {text:"继续",class:"secondary",fn:step2}
+    ]
+  );
+}
+
+/* 阶段2：轻情绪 */
+function step2(){
+  setPage(
+    "和你在一起的时候<br>很多事情都会变得简单<br><br>不需要刻意找话题<br>也不会觉得无聊",
+    [
+      {text:"你今天有点认真",class:"secondary",fn:step3},
+      {text:"继续说",class:"secondary",fn:step3}
+    ]
+  );
+}
+
+/* 阶段3：开始走心 */
+function step3(){
+  setPage(
+    "有时候我会想<br><br>为什么和你在一起<br>时间总是过得特别快<br><br>后来发现<br>不是事情多有趣<br>是你在身边",
+    [
+      {text:"我在听",class:"secondary",fn:step4}
+    ]
+  );
+}
+
+/* 阶段4：心里话 */
+function step4(){
+  setPage(
+    "说实话<br><br>我不是那种<br>很会说漂亮话的人<br><br>但有些感受<br>放在心里久了<br>还是想认真说一次",
+    [
+      {text:"嗯",class:"secondary",fn:step5}
+    ]
+  );
+}
+
+/* 阶段5：走心加深 */
+function step5(){
+  setPage(
+    "和你在一起的时候<br><br>我会不自觉地<br>把很多未来的画面<br>都代入你<br><br>不一定轰轰烈烈<br>但很踏实",
+    [
+      {text:"继续",class:"primary",fn:step6}
+    ]
+  );
+}
+
+/* 阶段6：正式确认 */
+function step6(){
+  fireworks=true;
+  setPage(
+    "<div class='heart'>❤</div><br>所以我想问你<br><br>不是今天<br>也不只是这个节日<br><br>如果以后很多普通的日子<br>我都站在你身边<br><br>你愿意吗？",
+    [
+      {text:"我愿意",class:"primary",fn:step7}
+    ]
+  );
+}
+
+/* 阶段7：落地 */
+function step7(){
+  setPage(
+    "这个1314<br><br>不是礼物<br>是我把认真<br>放进现实里",
+    [
+      {
+        text:"我收下了",
+        class:"primary",
+        fn:()=>{location.href="你的微信收款码图片直链";}
+      }
+    ]
+  );
+}
+</script>
+
+</body>
+</html>
